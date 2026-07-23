@@ -4,6 +4,25 @@ import { useEffect, useState } from "react";
 import Lenis from "lenis";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { SplitText } from "gsap/SplitText";
+import { DrawSVGPlugin } from "gsap/DrawSVGPlugin";
+import { CustomEase } from "gsap/CustomEase";
+import { Cursor } from "./cursor";
+
+const RAIL = [
+  ["about", "01"],
+  ["process", "02"],
+  ["partners", "03"],
+  ["selection", "04"],
+  ["matcher", "05"],
+  ["businesses", "06"],
+  ["cases", "07"],
+  ["support", "08"],
+  ["contact", "09"],
+] as const;
+
+const GLYPHS = "░▒▓#★+coffee".split("");
+const REVEAL_DELAY = 1.05;
 
 export function Experience() {
   const [ready, setReady] = useState(false);
@@ -13,50 +32,170 @@ export function Experience() {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduced) return () => window.clearTimeout(timer);
 
-    gsap.registerPlugin(ScrollTrigger);
+    gsap.registerPlugin(ScrollTrigger, SplitText, DrawSVGPlugin, CustomEase);
+    CustomEase.create("coffee", "M0,0 C0.16,1 0.3,1 1,1");
+
+    const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
     const lenis = new Lenis({ duration: 1.15, smoothWheel: true, wheelMultiplier: 0.9 });
     const raf = (time: number) => { lenis.raf(time); frame = requestAnimationFrame(raf); };
     let frame = requestAnimationFrame(raf);
     lenis.on("scroll", ScrollTrigger.update);
 
+    const splits: SplitText[] = [];
+    const cleanups: Array<() => void> = [];
+
     const context = gsap.context(() => {
-      gsap.timeline({ delay: 0.25 })
-        .from(".nav", { y: -80, opacity: 0, duration: 1, ease: "power4.out" })
-        .from(".heroCopy .kicker", { y: 25, opacity: 0, duration: 0.65 }, "-=.55")
-        .from(".heroCopy h1", { y: 90, opacity: 0, duration: 1.1, ease: "power4.out" }, "-=.4")
-        .from(".heroLead, .actions", { y: 30, opacity: 0, duration: 0.7, stagger: 0.12 }, "-=.65");
+      const heroHeading = document.querySelector<HTMLElement>(".hero h1");
+      const heroSplit = heroHeading ? new SplitText(heroHeading, { type: "chars,words,lines", linesClass: "kLine" }) : null;
+      if (heroSplit) splits.push(heroSplit);
+
+      const loaderMark = document.querySelector<HTMLElement>(".loaderMark");
+      const markSplit = loaderMark ? new SplitText(loaderMark, { type: "chars", charsClass: "mChar" }) : null;
+      if (markSplit) splits.push(markSplit);
+      if (markSplit) gsap.from(markSplit.chars, { yPercent: 100, opacity: 0, stagger: 0.02, duration: 0.5, ease: "coffee" });
+
+      const counter = { value: 0 };
+      const countEl = document.querySelector<HTMLElement>(".loaderCount");
+      gsap.to(counter, { value: 100, duration: 0.85, ease: "power1.inOut", onUpdate: () => { if (countEl) countEl.textContent = String(Math.round(counter.value)).padStart(3, "0"); } });
+      gsap.to(".loaderBar i", { scaleX: 1, duration: 0.85, ease: "power1.inOut" });
+
+      const tl = gsap.timeline({ delay: REVEAL_DELAY });
+      tl.from(".nav", { y: -80, opacity: 0, duration: 1, ease: "coffee" })
+        .from(".heroCopy .kicker", { y: 25, opacity: 0, duration: 0.6 }, "-=0.55");
+      if (heroSplit) tl.from(heroSplit.chars, { yPercent: 130, rotateX: -60, opacity: 0, transformPerspective: 500, stagger: 0.018, duration: 1, ease: "coffee" }, "-=0.35");
+      tl.from(".heroLead, .actions", { y: 30, opacity: 0, duration: 0.7, stagger: 0.12 }, "-=0.6");
 
       gsap.to(".heroImage", { yPercent: 15, scale: 1.12, ease: "none", scrollTrigger: { trigger: ".hero", start: "top top", end: "bottom top", scrub: 1 } });
       gsap.to(".heroCopy", { yPercent: -22, opacity: 0.08, ease: "none", scrollTrigger: { trigger: ".hero", start: "30% top", end: "bottom top", scrub: 1 } });
       gsap.fromTo(".engraving img", { y: 70, rotate: -2 }, { y: -45, rotate: 1, ease: "none", scrollTrigger: { trigger: ".about", start: "top bottom", end: "bottom top", scrub: 1 } });
       gsap.fromTo(".storyImage img", { scale: 1.12 }, { scale: 1, ease: "none", scrollTrigger: { trigger: ".story", start: "top bottom", end: "bottom top", scrub: 1 } });
 
-      document.querySelectorAll(".reveal").forEach((element) => gsap.from(element, { y: 48, opacity: 0, duration: 0.95, ease: "power3.out", scrollTrigger: { trigger: element, start: "top 84%", once: true } }));
+      document.querySelectorAll(".reveal").forEach((element) => gsap.from(element, { y: 48, opacity: 0, duration: 0.95, ease: "coffee", scrollTrigger: { trigger: element, start: "top 84%", once: true } }));
       document.querySelectorAll(".step").forEach((step) => ScrollTrigger.create({ trigger: step, start: "top 60%", end: "bottom 40%", toggleClass: { targets: step, className: "active" } }));
 
-      const words = document.querySelector(".manifestoText")?.textContent?.trim().split(/\s+/) ?? [];
-      const manifesto = document.querySelector(".manifestoText");
-      if (manifesto) {
-        manifesto.innerHTML = words.map((word) => `<span>${word}</span>`).join(" ");
-        gsap.to(".manifestoText span", { color: "#15120f", stagger: 0.08, ease: "none", scrollTrigger: { trigger: ".manifesto", start: "top 70%", end: "bottom 45%", scrub: 1 } });
+      gsap.utils.toArray<HTMLElement>(".kinetic").forEach((heading) => {
+        if (heading.closest(".hero")) return;
+        const split = new SplitText(heading, { type: "chars,words,lines", linesClass: "kLine" });
+        splits.push(split);
+        gsap.from(split.chars, { yPercent: 130, rotateX: -50, opacity: 0, transformPerspective: 500, stagger: 0.015, duration: 0.9, ease: "coffee", scrollTrigger: { trigger: heading, start: "top 85%", once: true } });
+      });
+
+      const manifestoText = document.querySelector<HTMLElement>(".manifestoText");
+      if (manifestoText) {
+        const wordSplit = new SplitText(manifestoText, { type: "words", wordsClass: "mWord" });
+        splits.push(wordSplit);
+        ScrollTrigger.create({
+          trigger: ".manifesto",
+          start: "top 75%",
+          once: true,
+          onEnter: () => {
+            wordSplit.words.forEach((word, index) => {
+              const original = word.textContent ?? "";
+              gsap.delayedCall(index * 0.045, () => {
+                let iterations = 0;
+                const id = window.setInterval(() => {
+                  word.textContent = original.split("").map((ch, idx) => (idx < iterations ? ch : GLYPHS[Math.floor(Math.random() * GLYPHS.length)])).join("");
+                  iterations += 1;
+                  if (iterations > original.length) { window.clearInterval(id); word.textContent = original; }
+                }, 28);
+                gsap.to(word, { color: "var(--ink)", duration: 0.4, ease: "coffee" });
+              });
+            });
+          },
+        });
+      }
+
+      document.querySelectorAll<HTMLElement>(".wipe").forEach((wrap) => {
+        const curtain = wrap.querySelector<HTMLElement>(".wipeCurtain");
+        if (!curtain) return;
+        gsap.fromTo(curtain, { scaleX: 1 }, { scaleX: 0, transformOrigin: "right", duration: 1.1, ease: "coffee", scrollTrigger: { trigger: wrap, start: "top 78%", once: true } });
+      });
+
+      const stepsLine = document.querySelector(".stepsLine line");
+      if (stepsLine) {
+        gsap.set(stepsLine, { drawSVG: "0%" });
+        gsap.to(stepsLine, { drawSVG: "100%", ease: "none", scrollTrigger: { trigger: ".steps", start: "top 75%", end: "bottom 75%", scrub: 1 } });
       }
 
       const media = gsap.matchMedia();
       media.add("(min-width: 901px)", () => {
         const track = document.querySelector<HTMLElement>(".selectionTrack");
         if (!track) return;
+        const cards = track.querySelectorAll(".profileCard");
+        const totalEl = document.querySelector(".selectionCounter .total");
+        const currentEl = document.querySelector(".selectionCounter .current");
+        if (totalEl) totalEl.textContent = String(cards.length).padStart(2, "0");
         const distance = () => Math.max(0, track.scrollWidth - window.innerWidth + 130);
-        gsap.to(track, { x: () => -distance(), ease: "none", scrollTrigger: { trigger: ".selection", start: "top top", end: () => `+=${distance() + 800}`, pin: true, scrub: 1, invalidateOnRefresh: true, onUpdate: (self) => gsap.set(".selectionProgress i", { scaleX: self.progress }) } });
+        gsap.to(track, {
+          x: () => -distance(),
+          ease: "none",
+          scrollTrigger: {
+            trigger: ".selection", start: "top top", end: () => `+=${distance() + 800}`, pin: true, scrub: 1, invalidateOnRefresh: true,
+            onUpdate: (self) => {
+              gsap.set(".selectionProgress i", { scaleX: self.progress });
+              if (currentEl) currentEl.textContent = String(Math.min(cards.length, Math.round(self.progress * (cards.length - 1)) + 1)).padStart(2, "0");
+            },
+          },
+        });
       });
+
+      RAIL.forEach(([id]) => {
+        const section = document.getElementById(id);
+        const dot = document.querySelector<HTMLElement>(`.railDot[data-target="${id}"]`);
+        if (!section || !dot) return;
+        ScrollTrigger.create({ trigger: section, start: "top 55%", end: "bottom 55%", toggleClass: { targets: dot, className: "active" } });
+      });
+
+      document.querySelectorAll<HTMLElement>(".railDot").forEach((dot) => {
+        const onClick = () => lenis.scrollTo(`#${dot.dataset.target}`, { duration: 1.2 });
+        dot.addEventListener("click", onClick);
+        cleanups.push(() => dot.removeEventListener("click", onClick));
+      });
+
+      if (finePointer) {
+        document.querySelectorAll<HTMLElement>(".button").forEach((btn) => {
+          const moveX = gsap.quickTo(btn, "x", { duration: 0.4, ease: "power3" });
+          const moveY = gsap.quickTo(btn, "y", { duration: 0.4, ease: "power3" });
+          const onMove = (event: PointerEvent) => {
+            const rect = btn.getBoundingClientRect();
+            moveX((event.clientX - rect.left - rect.width / 2) * 0.35);
+            moveY((event.clientY - rect.top - rect.height / 2) * 0.35);
+          };
+          const onLeave = () => { moveX(0); moveY(0); };
+          btn.addEventListener("pointermove", onMove);
+          btn.addEventListener("pointerleave", onLeave);
+          cleanups.push(() => { btn.removeEventListener("pointermove", onMove); btn.removeEventListener("pointerleave", onLeave); });
+        });
+      }
     });
 
-    return () => { window.clearTimeout(timer); cancelAnimationFrame(frame); lenis.destroy(); context.revert(); ScrollTrigger.getAll().forEach((trigger) => trigger.kill()); };
+    return () => {
+      window.clearTimeout(timer);
+      cancelAnimationFrame(frame);
+      cleanups.forEach((fn) => fn());
+      splits.forEach((split) => split.revert());
+      lenis.destroy();
+      context.revert();
+      ScrollTrigger.getAll().forEach((trigger) => trigger.kill());
+    };
   }, []);
 
   return (
     <>
-      <div className={`loader ${ready ? "done" : ""}`}><div><span className="loaderBean"/><strong>COFFEE&apos;IN BEANS</strong><i/></div></div>
+      <div className={`loader ${ready ? "done" : ""}`}>
+        <div className="loaderInner">
+          <strong className="loaderMark">COFFEE&apos;IN BEANS</strong>
+          <div className="loaderBar"><i /></div>
+          <span className="loaderCount">000</span>
+        </div>
+      </div>
       <div className="grain" aria-hidden="true" />
+      <Cursor />
+      <nav className="rail" aria-hidden="true">
+        {RAIL.map(([id, no]) => (
+          <button key={id} className="railDot" data-target={id} type="button"><span>{no}</span></button>
+        ))}
+      </nav>
     </>
   );
 }
