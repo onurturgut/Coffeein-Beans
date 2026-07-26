@@ -13,12 +13,11 @@ const RAIL = [
   ["about", "01"],
   ["process", "02"],
   ["partners", "03"],
-  ["selection", "04"],
-  ["matcher", "05"],
-  ["businesses", "06"],
-  ["cases", "07"],
-  ["support", "08"],
-  ["contact", "09"],
+  ["matcher", "04"],
+  ["businesses", "05"],
+  ["cases", "06"],
+  ["support", "07"],
+  ["contact", "08"],
 ] as const;
 
 const GLYPHS = "░▒▓#★+coffee".split("");
@@ -61,23 +60,78 @@ export function Experience() {
 
       const tl = gsap.timeline({ delay: REVEAL_DELAY });
       tl.from(".nav", { y: -80, opacity: 0, duration: 1, ease: "coffee" })
-        .from(".heroCopy .kicker", { y: 25, opacity: 0, duration: 0.6 }, "-=0.55");
+        .from(".heroCopy .heroBrand, .heroCopy .kicker", { y: 25, opacity: 0, duration: 0.6, stagger: 0.08 }, "-=0.55");
       if (heroSplit) tl.from(heroSplit.chars, { yPercent: 130, rotateX: -60, opacity: 0, transformPerspective: 500, stagger: 0.018, duration: 1, ease: "coffee" }, "-=0.35");
-      tl.from(".heroLead, .actions", { y: 30, opacity: 0, duration: 0.7, stagger: 0.12 }, "-=0.6");
+      tl.from(".heroLead", { y: 30, opacity: 0, duration: 0.7 }, "-=0.6");
 
       gsap.to(".heroImage", { yPercent: 15, scale: 1.12, ease: "none", scrollTrigger: { trigger: ".hero", start: "top top", end: "bottom top", scrub: 1 } });
       gsap.to(".heroCopy", { yPercent: -22, opacity: 0.08, ease: "none", scrollTrigger: { trigger: ".hero", start: "30% top", end: "bottom top", scrub: 1 } });
-      gsap.fromTo(".engraving img", { y: 70, rotate: -2 }, { y: -45, rotate: 1, ease: "none", scrollTrigger: { trigger: ".about", start: "top bottom", end: "bottom top", scrub: 1 } });
+      gsap.fromTo(".engraving img", { y: 70, rotate: -2, scale: 1.18 }, { y: -45, rotate: 1, scale: 1.18, ease: "none", scrollTrigger: { trigger: ".about", start: "top bottom", end: "bottom top", scrub: 1 } });
       gsap.fromTo(".storyImage img", { scale: 1.12 }, { scale: 1, ease: "none", scrollTrigger: { trigger: ".story", start: "top bottom", end: "bottom top", scrub: 1 } });
 
       document.querySelectorAll(".reveal").forEach((element) => gsap.from(element, { y: 48, opacity: 0, duration: 0.95, ease: "coffee", scrollTrigger: { trigger: element, start: "top 84%", once: true } }));
       document.querySelectorAll(".step").forEach((step) => ScrollTrigger.create({ trigger: step, start: "top 60%", end: "bottom 40%", toggleClass: { targets: step, className: "active" } }));
 
-      gsap.utils.toArray<HTMLElement>(".kinetic").forEach((heading) => {
-        if (heading.closest(".hero")) return;
-        const split = new SplitText(heading, { type: "chars,words,lines", linesClass: "kLine" });
+      // ============================================================
+      // Repeatable scroll-based text reveal system — independent of
+      // the loader/hero intro timeline above. Replays every pass
+      // (forward = play, backward = reverse) via toggleActions.
+      // data-reveal="label" | "heading" | "paragraph" | "scrub"
+      // ============================================================
+      const isMobile = window.matchMedia("(max-width: 600px)").matches;
+      const revealEase = "power3.out";
+      const paraEase = "power2.out";
+      const willChange = (target: gsap.TweenTarget) => ({
+        onStart: () => gsap.set(target, { willChange: "transform, opacity, filter" }),
+        onComplete: () => gsap.set(target, { willChange: "auto" }),
+        onReverseComplete: () => gsap.set(target, { willChange: "auto" }),
+      });
+
+      gsap.utils.toArray<HTMLElement>('[data-reveal="label"]').forEach((el) => {
+        gsap.fromTo(el,
+          { opacity: 0, y: isMobile ? 14 : 25, filter: `blur(${isMobile ? 4 : 8}px)` },
+          {
+            opacity: 1, y: 0, filter: "blur(0px)", duration: 0.8, ease: revealEase,
+            ...willChange(el),
+            scrollTrigger: { trigger: el, start: "top 88%", end: "top 60%", toggleActions: "play reverse play reverse" },
+          }
+        );
+      });
+
+      gsap.utils.toArray<HTMLElement>('[data-reveal="paragraph"]').forEach((el) => {
+        gsap.fromTo(el,
+          { opacity: 0, y: isMobile ? 16 : 30, filter: `blur(${isMobile ? 3 : 6}px)` },
+          {
+            opacity: 1, y: 0, filter: "blur(0px)", duration: 0.9, ease: paraEase,
+            ...willChange(el),
+            scrollTrigger: { trigger: el, start: "top 88%", end: "top 55%", toggleActions: "play reverse play reverse" },
+          }
+        );
+      });
+
+      gsap.utils.toArray<HTMLElement>('[data-reveal="heading"]').forEach((heading) => {
+        const split = new SplitText(heading, { type: "lines", mask: "lines", linesClass: "revealLine" });
         splits.push(split);
-        gsap.from(split.chars, { yPercent: 130, rotateX: -50, opacity: 0, transformPerspective: 500, stagger: 0.015, duration: 0.9, ease: "coffee", scrollTrigger: { trigger: heading, start: "top 85%", once: true } });
+        gsap.fromTo(split.lines,
+          { yPercent: isMobile ? 70 : 100, opacity: 0, filter: `blur(${isMobile ? 8 : 14}px)` },
+          {
+            yPercent: 0, opacity: 1, filter: "blur(0px)", duration: 0.95, ease: revealEase, stagger: 0.11,
+            ...willChange(split.lines),
+            scrollTrigger: { trigger: heading, start: "top 85%", end: "top 50%", toggleActions: "play reverse play reverse" },
+          }
+        );
+      });
+
+      gsap.utils.toArray<HTMLElement>('[data-reveal="scrub"]').forEach((heading) => {
+        const split = new SplitText(heading, { type: "lines", mask: "lines", linesClass: "revealLine" });
+        splits.push(split);
+        gsap.fromTo(split.lines,
+          { yPercent: isMobile ? 70 : 100, opacity: 0, filter: `blur(${isMobile ? 8 : 14}px)` },
+          {
+            yPercent: 0, opacity: 1, filter: "blur(0px)", ease: "none", stagger: 0.11,
+            scrollTrigger: { trigger: heading, start: "top 92%", end: "top 45%", scrub: 0.9 },
+          }
+        );
       });
 
       const manifestoText = document.querySelector<HTMLElement>(".manifestoText");
@@ -116,28 +170,6 @@ export function Experience() {
         gsap.set(stepsLine, { drawSVG: "0%" });
         gsap.to(stepsLine, { drawSVG: "100%", ease: "none", scrollTrigger: { trigger: ".steps", start: "top 75%", end: "bottom 75%", scrub: 1 } });
       }
-
-      const media = gsap.matchMedia();
-      media.add("(min-width: 901px)", () => {
-        const track = document.querySelector<HTMLElement>(".selectionTrack");
-        if (!track) return;
-        const cards = track.querySelectorAll(".profileCard");
-        const totalEl = document.querySelector(".selectionCounter .total");
-        const currentEl = document.querySelector(".selectionCounter .current");
-        if (totalEl) totalEl.textContent = String(cards.length).padStart(2, "0");
-        const distance = () => Math.max(0, track.scrollWidth - window.innerWidth + 130);
-        gsap.to(track, {
-          x: () => -distance(),
-          ease: "none",
-          scrollTrigger: {
-            trigger: ".selection", start: "top top", end: () => `+=${distance() + 800}`, pin: true, scrub: 1, invalidateOnRefresh: true,
-            onUpdate: (self) => {
-              gsap.set(".selectionProgress i", { scaleX: self.progress });
-              if (currentEl) currentEl.textContent = String(Math.min(cards.length, Math.round(self.progress * (cards.length - 1)) + 1)).padStart(2, "0");
-            },
-          },
-        });
-      });
 
       RAIL.forEach(([id]) => {
         const section = document.getElementById(id);
